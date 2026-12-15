@@ -28,25 +28,30 @@ enum {
     SLOT_SIZE = 16,
     SLOT_VTABLE_OFFSET = 0x33961f8,     /* BagSlotVtable: written to +0 of every slot */
     WATER_CELLS_MAX = 52,               /* room for 52 six-byte cells below the count byte */
-    PP_RECORD = 0x25d150,               /* save + this + slot*0x3e0 = the slot's gauge record */
+    /* PP refill is disabled for now; these stay here for when it is picked up again.
+    PP_RECORD = 0x25d150,                  save + this + slot*0x3e0 = the slot's gauge record
     PP_RECORD_STRIDE = 0x3e0,
-    PP_CURRENT = 8,                     /* u16 offline copy at +8, the session copy at +0xa */
-    PP_ABILITY_BITS = 0x4aebac,         /* ability bitset: bit id&7 of the byte at +id/8 */
-    PP_ABILITY_BASE = 12,               /* abilities 0x66..0x69 live in the two bytes at +12 */
-    PP_MAX_TABLE_PTR = 0x35fa578,       /* *(*(*slot)) + PP_MAX_OFFSETS[tier] = the cap */
-    PP_MAX_LIMIT = 10000                /* reject an unloaded or unexpected layout */
+    PP_CURRENT = 8,                        u16 offline copy at +8, the session copy at +0xa
+    PP_ABILITY_BITS = 0x4aebac,            ability bitset: bit id&7 of the byte at +id/8
+    PP_ABILITY_BASE = 12,                  abilities 0x66..0x69 live in the two bytes at +12
+    PP_MAX_TABLE_PTR = 0x35fa578,          *(*(*slot)) + PP_MAX_OFFSETS[tier] = the cap
+    PP_MAX_LIMIT = 10000                   reject an unloaded or unexpected layout
+    */
 };
 
 /* The five gauge caps, one per upgrade tier: main+0x329040 reads them exactly
-   like this while picking the tier with Ability::CheckAbility(0x66..0x69). */
+   like this while picking the tier with Ability::CheckAbility(0x66..0x69).
+   Disabled with the PP refill; kept for when it is fixed.
 static const uint32_t PP_MAX_OFFSETS[5] = { 0x264, 0x284, 0x288, 0x28c, 0x290 };
+*/
 
 static const MtHost *H;
-static uint64_t g_save_ptr, g_game_mgr_ptr, g_slot_vtable, g_pp_max_ptr;
+static uint64_t g_save_ptr, g_game_mgr_ptr, g_slot_vtable;
+/* static uint64_t g_pp_max_ptr; */
 static int g_f5_was_down;
 static AtomicInt g_offline;
 static AtomicInt g_water_seen;
-static AtomicInt g_pp_seen;
+/* static AtomicInt g_pp_seen; */
 static int8_t g_water_offsets[100][2];
 
 static void build_water_offsets(void) {
@@ -85,10 +90,13 @@ static int water_count(MtMod *mod) {
     return count;
 }
 
-/* Ditto's PP gauge (the bar in the bottom-right corner) is one u16 per save slot.
+/* Disabled for now: the refill does not take effect on 3.0.0 and is still being
+   worked on. Keep the body for the next attempt.
+   Ditto's PP gauge (the bar in the bottom-right corner) is one u16 per save slot.
    The cap is not stored with it: it comes from a five-entry table picked by the
    upgrade abilities 0x66..0x69, the same way the game's own refill (main+0x329040)
    and shop handler (main+0x11a268) read it. */
+#if 0
 static void refill_pp(MtMod *mod, uint64_t save) {
     uint16_t bits = 0;
     if (H->mem_read(save + PP_ABILITY_BITS + PP_ABILITY_BASE, &bits, sizeof bits) != MT_OK)
@@ -119,6 +127,7 @@ static void refill_pp(MtMod *mod, uint64_t save) {
             mt_logf(H, mod, MT_LOG_INFO, "PP refilled to %u (tier %u)", cap, tier);
     }
 }
+#endif
 
 static int on_frame(MtMod *mod, const MtEvent *event, void *user) {
     (void)event;
@@ -173,8 +182,9 @@ static int on_frame(MtMod *mod, const MtEvent *event, void *user) {
             }
         }
     }
-    if (H->config_bool(mod, "pp"))
-        refill_pp(mod, save);
+    /* PP refill is disabled until it works on 3.0.0; the "pp" setting is commented out too. */
+    /* if (H->config_bool(mod, "pp")) */
+    /*     refill_pp(mod, save); */
     return MT_EVENT_CONTINUE;
 }
 
@@ -226,7 +236,7 @@ MT_EXPORT int mod_init(const MtHost *host, MtMod *mod) {
     if (!MT_HOST_HAS(host, key_down) || !host->key_down) return MT_ERR;
     g_slot_vtable = host->resolve(mod, "BagSlotVtable");
     if (!g_slot_vtable) g_slot_vtable = main_base + SLOT_VTABLE_OFFSET;
-    g_pp_max_ptr = main_base + PP_MAX_TABLE_PTR;
+    /* g_pp_max_ptr = main_base + PP_MAX_TABLE_PTR; */
     build_water_offsets();
     if (host->hook(mod, "water_area_count", water_area_count, mod) != MT_OK ||
         host->hook(mod, "water_cell", water_cell, mod) != MT_OK ||

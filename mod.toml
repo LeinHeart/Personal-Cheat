@@ -2,7 +2,7 @@ id = "personal_cheats"
 name = "Simple Cheats"
 version = "3.0.0"
 authors = ["Doker", "Leinheart1688"]
-description = "Add 1,000 Life Coins with F5, refill bag stacks, keep Ditto's PP full, and choose the Water Gun area. Single-player only."
+description = "Add 1,000 Life Coins with F5, refill bag stacks, and choose the Water Gun area. Single-player only."
 license = "MIT"
 loader = ">=0.2.0 <1.0.0"
 game = ["3.0.0"]
@@ -29,11 +29,13 @@ step = 1
 default = 99
 label = "Target stack count"
 
-[[settings]]
-key = "pp"
-type = "bool"
-default = true
-label = "Keep PP full"
+# Disabled for now: the PP refill does not work on 3.0.0 and is still being worked on.
+# Re-enable this setting (and refill_pp in mod.c) once it is fixed.
+# [[settings]]
+# key = "pp"
+# type = "bool"
+# default = true
+# label = "Keep PP full"
 
 [[hooks."3.0.0"]]
 name = "water_area_count"
