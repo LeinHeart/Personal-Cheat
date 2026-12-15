@@ -1,11 +1,11 @@
 id = "personal_cheats"
 name = "Simple Cheats"
-version = "1.0.1"
-authors = ["Doker"]
-description = "Add 1,000 Life Coins with F5, refill PP and bag stacks, and choose the Water Gun area. Single-player only."
+version = "3.0.0"
+authors = ["Doker", "Leinheart1688"]
+description = "Add 1,000 Life Coins with F5, refill bag stacks, keep Ditto's PP full, and choose the Water Gun area. Single-player only."
 license = "MIT"
 loader = ">=0.2.0 <1.0.0"
-game = ["2.0.1"]
+game = ["3.0.0"]
 affects = "gameplay"
 
 [[settings]]
@@ -13,12 +13,6 @@ key = "coins"
 type = "bool"
 default = true
 label = "F5 adds 1,000 Life Coins"
-
-[[settings]]
-key = "pp"
-type = "bool"
-default = true
-label = "Refill ability PP"
 
 [[settings]]
 key = "items"
@@ -35,15 +29,21 @@ step = 1
 default = 99
 label = "Target stack count"
 
-[[hooks."2.0.1"]]
+[[settings]]
+key = "pp"
+type = "bool"
+default = true
+label = "Keep PP full"
+
+[[hooks."3.0.0"]]
 name = "water_area_count"
-target = "main+0x5a1384"
+target = "main+0x608984"
 word = 0x39460be8
 kind = "take_over"
 
-[[hooks."2.0.1"]]
+[[hooks."3.0.0"]]
 name = "water_cell"
-target = "main+0x5a1494"
+target = "main+0x608a94"
 word = 0x360000b3
 kind = "take_over"
 

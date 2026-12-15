@@ -17,24 +17,36 @@ static int atomic_mark(AtomicInt *value) { int expected = 0; return atomic_compa
 
 MT_DECLARE_MOD()
 
-/* Pokopia 2.0.1a (main build 76a489f3...), guest addresses from the
-   published Modtopia mappings and matching 2.0.1a memory layouts. */
+/* Pokopia 3.0.0 (main build 24b7f279...), guest addresses from the
+   published Modtopia mappings and matching 3.0.0 memory layouts. */
 enum {
-    WORLD_PERMISSIONS = 0x8c,
-    ONLINE_FLAG = 0x90,
-    COINS_OFFSET = 0x7416ac,
-    PP_OFFSET = 0x250c58,
-    BAG_OFFSET = 0x13d4920 + 0x830,
-    BAG_SLOTS = 120,
+    WORLD_PERMISSIONS = 0xac,           /* GameMgr.permissions, 0 until the world is up */
+    ONLINE_FLAG = 0xb0,                 /* GameMgr.online, bit 0 = Link Play */
+    COINS_OFFSET = 0x75f794,            /* Money::SetCoins writes the single coin word here */
+    BAG_OFFSET = 0x1401df0 + 0x830,     /* save bag holder +0x830 = the offline bag */
+    BAG_SLOTS = 120,                    /* the largest bag the upgrade abilities unlock */
     SLOT_SIZE = 16,
-    SLOT_VTABLE_OFFSET = 0x322c1d8
+    SLOT_VTABLE_OFFSET = 0x33961f8,     /* BagSlotVtable: written to +0 of every slot */
+    WATER_CELLS_MAX = 52,               /* room for 52 six-byte cells below the count byte */
+    PP_RECORD = 0x25d150,               /* save + this + slot*0x3e0 = the slot's gauge record */
+    PP_RECORD_STRIDE = 0x3e0,
+    PP_CURRENT = 8,                     /* u16 offline copy at +8, the session copy at +0xa */
+    PP_ABILITY_BITS = 0x4aebac,         /* ability bitset: bit id&7 of the byte at +id/8 */
+    PP_ABILITY_BASE = 12,               /* abilities 0x66..0x69 live in the two bytes at +12 */
+    PP_MAX_TABLE_PTR = 0x35fa578,       /* *(*(*slot)) + PP_MAX_OFFSETS[tier] = the cap */
+    PP_MAX_LIMIT = 10000                /* reject an unloaded or unexpected layout */
 };
 
+/* The five gauge caps, one per upgrade tier: main+0x329040 reads them exactly
+   like this while picking the tier with Ability::CheckAbility(0x66..0x69). */
+static const uint32_t PP_MAX_OFFSETS[5] = { 0x264, 0x284, 0x288, 0x28c, 0x290 };
+
 static const MtHost *H;
-static uint64_t g_save_ptr, g_game_mgr_ptr, g_slot_vtable;
+static uint64_t g_save_ptr, g_game_mgr_ptr, g_slot_vtable, g_pp_max_ptr;
 static int g_f5_was_down;
 static AtomicInt g_offline;
-static AtomicInt g_water_seen, g_pp_peak;
+static AtomicInt g_water_seen;
+static AtomicInt g_pp_seen;
 static int8_t g_water_offsets[100][2];
 
 static void build_water_offsets(void) {
@@ -66,11 +78,48 @@ static void build_water_offsets(void) {
 static int water_count(MtMod *mod) {
     const char *choice = H->config_string(mod, "water_area");
     if (!choice) return 0;
-    if (strncmp(choice, "25", 2) == 0) return 25;
-    if (strncmp(choice, "50", 2) == 0) return 50;
-    if (strncmp(choice, "75", 2) == 0) return 75;
-    if (strncmp(choice, "100", 3) == 0) return 100;
-    return 0;
+    int count = 0;
+    if (strncmp(choice, "25", 2) == 0) count = 25;
+    else if (strncmp(choice, "50", 2) == 0) count = 50;
+    else if (strncmp(choice, "75", 2) == 0) count = 75;
+    else if (strncmp(choice, "100", 3) == 0) count = 100;
+    if (count > WATER_CELLS_MAX) count = WATER_CELLS_MAX;
+    return count;
+}
+
+/* Ditto's PP gauge (the bar in the bottom-right corner) is one u16 per save slot.
+   The cap is not stored with it: it comes from a five-entry table picked by the
+   upgrade abilities 0x66..0x69, the same way the game's own refill (main+0x329040)
+   and shop handler (main+0x11a268) read it. */
+static void refill_pp(MtMod *mod, uint64_t save) {
+    uint16_t bits = 0;
+    if (H->mem_read(save + PP_ABILITY_BITS + PP_ABILITY_BASE, &bits, sizeof bits) != MT_OK)
+        return;
+    unsigned tier = (bits & 0x200u) ? 4u : (bits & 0x100u) ? 3u
+                  : (bits & 0x080u) ? 2u : (bits & 0x040u) ? 1u : 0u;
+
+    uint64_t a = 0, b = 0, table = 0;
+    uint32_t cap = 0;
+    if (H->mem_read(g_pp_max_ptr, &a, sizeof a) != MT_OK || !a ||
+        H->mem_read(a, &b, sizeof b) != MT_OK || !b ||
+        H->mem_read(b, &table, sizeof table) != MT_OK || !table ||
+        H->mem_read(table + PP_MAX_OFFSETS[tier], &cap, sizeof cap) != MT_OK ||
+        !cap || cap > PP_MAX_LIMIT)
+        return;
+
+    const uint16_t full = (uint16_t)cap;
+    for (unsigned slot = 0; slot < 2; ++slot) {
+        const uint64_t base = save + PP_RECORD + (uint64_t)slot * PP_RECORD_STRIDE + PP_CURRENT;
+        uint16_t current[2];
+        if (H->mem_read(base, current, sizeof current) != MT_OK) continue;
+        /* Both copies are plain PP counters; anything else means the record moved. */
+        if (current[0] > PP_MAX_LIMIT || current[1] > PP_MAX_LIMIT) continue;
+        if (current[0] == full && current[1] == full) continue;
+        H->mem_write(base, &full, sizeof full);
+        H->mem_write(base + 2, &full, sizeof full);
+        if (slot == 0 && atomic_mark(&g_pp_seen))
+            mt_logf(H, mod, MT_LOG_INFO, "PP refilled to %u (tier %u)", cap, tier);
+    }
 }
 
 static int on_frame(MtMod *mod, const MtEvent *event, void *user) {
@@ -101,22 +150,6 @@ static int on_frame(MtMod *mod, const MtEvent *event, void *user) {
                 H->notify(mod, "Life Coins +1,000", 2.0);
         }
     }
-    if (H->config_bool(mod, "pp")) {
-        uint16_t pp[2] = {0, 0};
-        if (H->mem_read(save + PP_OFFSET, pp, sizeof pp) == MT_OK &&
-            pp[1] > 0 && pp[1] <= 10000 && pp[0] <= 10000) {
-            int peak = atomic_get(&g_pp_peak);
-            int observed = pp[0] > pp[1] ? pp[0] : pp[1];
-            if (observed > peak) {
-                atomic_set(&g_pp_peak, observed);
-                peak = observed;
-            }
-            if (pp[0] < peak) {
-                uint16_t refill = (uint16_t)peak;
-                H->mem_write(save + PP_OFFSET, &refill, sizeof refill);
-            }
-        }
-    }
     if (H->config_bool(mod, "items")) {
         uint8_t bag[BAG_SLOTS * SLOT_SIZE];
         const uint64_t base = save + BAG_OFFSET;
@@ -142,9 +175,14 @@ static int on_frame(MtMod *mod, const MtEvent *event, void *user) {
             }
         }
     }
+    if (H->config_bool(mod, "pp"))
+        refill_pp(mod, save);
     return MT_EVENT_CONTINUE;
 }
 
+/* Water Gun cell builder (Target::WaterGunExecute -> main+0x608880): the frame
+   keeps 52 six-byte XYZ cells at sp+0x4a and their count byte at sp+0x182, the
+   same layout 2.0.1 used. */
 static int water_area_count(MtHookCtx *ctx, void *user) {
     MtMod *mod = (MtMod *)user;
     int desired = water_count(mod);
@@ -181,19 +219,21 @@ static int water_cell(MtHookCtx *ctx, void *user) {
 
 MT_EXPORT int mod_init(const MtHost *host, MtMod *mod) {
     H = host;
-    if (!host->game_build_id || strncmp(host->game_build_id, "76a489f3bd3642fa", 16) != 0)
+    if (!host->game_build_id || strncmp(host->game_build_id, "24b7f2793553d9d274609fdd0db4b90f", 32) != 0)
         return MT_ERR;
     g_save_ptr = host->resolve(mod, "SaveRoot");
     g_game_mgr_ptr = host->resolve(mod, "GameMgr");
     uint64_t main_base = host->module_base("main");
     if (!g_save_ptr || !g_game_mgr_ptr || !main_base) return MT_ERR;
     if (!MT_HOST_HAS(host, key_down) || !host->key_down) return MT_ERR;
-    g_slot_vtable = main_base + SLOT_VTABLE_OFFSET;
+    g_slot_vtable = host->resolve(mod, "BagSlotVtable");
+    if (!g_slot_vtable) g_slot_vtable = main_base + SLOT_VTABLE_OFFSET;
+    g_pp_max_ptr = main_base + PP_MAX_TABLE_PTR;
     build_water_offsets();
     if (host->hook(mod, "water_area_count", water_area_count, mod) != MT_OK ||
         host->hook(mod, "water_cell", water_cell, mod) != MT_OK ||
         host->subscribe(mod, "FrameStart", MT_PRIORITY_NORMAL, on_frame, NULL) != MT_OK)
         return MT_ERR;
-    mt_logf(host, mod, MT_LOG_INFO, "personal cheats loaded for Pokopia 2.0.1a");
+    mt_logf(host, mod, MT_LOG_INFO, "personal cheats loaded for Pokopia 3.0.0");
     return MT_OK;
 }
