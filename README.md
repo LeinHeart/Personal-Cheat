@@ -1,13 +1,13 @@
 ﻿# Simple Cheats
 
-A small Modtopia code mod for Pokémon Pokopia 3.0.0 on Recompia and other compatible Modtopia hosts. Created by Doker and Leinheart1688.
+A small Modtopia code mod for Pokémon Pokopia 3.0.0 on Recompia and other compatible Modtopia hosts. Created by Doker, Updated to 3.0.0 by Leinheart1688.
 
 ## Features
 
 - Press **F5** to add 1,000 Life Coins. Each key press adds another 1,000.
 - Refill existing bag stacks to a configurable count (1–99). This does not create new items.
-- Keep PP full, so moves never run Ditto out of stamina and the fatigue slowdown never starts.
-- Set the Water Gun area to the game's default, 25, 50, 75 or 100 nearby cells. The 3.0.0 cell buffer holds 52 cells, so the 75 and 100 choices are capped at 52.
+- ~~Keep PP full, so moves never run Ditto out of stamina and the fatigue slowdown never starts.~~ Dropped for now: the PP refill does not work on 3.0.0 and is still being worked on.
+- Set the Water Gun area to 25 nearby cells (the game default) or 52 cells, the most the 3.0.0 cell buffer holds.
 
 The mod only changes gameplay in an offline world. It does not change walking speed, running speed or jump height.
 

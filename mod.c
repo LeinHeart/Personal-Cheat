@@ -80,9 +80,7 @@ static int water_count(MtMod *mod) {
     if (!choice) return 0;
     int count = 0;
     if (strncmp(choice, "25", 2) == 0) count = 25;
-    else if (strncmp(choice, "50", 2) == 0) count = 50;
-    else if (strncmp(choice, "75", 2) == 0) count = 75;
-    else if (strncmp(choice, "100", 3) == 0) count = 100;
+    else if (strncmp(choice, "52", 2) == 0) count = 52;
     if (count > WATER_CELLS_MAX) count = WATER_CELLS_MAX;
     return count;
 }

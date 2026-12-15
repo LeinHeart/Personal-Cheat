@@ -50,6 +50,6 @@ kind = "take_over"
 [[settings]]
 key = "water_area"
 type = "choice"
-choices = ["Game default", "25 cells", "50 cells", "75 cells", "100 cells"]
+choices = ["25 cells", "52 cells"]
 default = "25 cells"
 label = "Water Gun area"
