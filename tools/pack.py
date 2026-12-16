@@ -13,10 +13,11 @@ args = parser.parse_args()
 manifest = ROOT / "mod.toml"
 library_name = "mod.dll" if args.platform == "windows-x64" else "mod.so"
 library = ROOT / "build" / "bin" / args.platform / library_name
-version = tomllib.loads(manifest.read_text(encoding="utf-8"))["version"]
+config = tomllib.loads(manifest.read_text(encoding="utf-8"))
+mod_id, version = config["id"], config["version"]
 if not library.is_file():
     raise SystemExit(f"Missing {library}. Run the platform build script first.")
-out = ROOT / "dist" / f"personal_cheats-{version}-{args.platform}.pkmod"
+out = ROOT / "dist" / f"{mod_id}-{version}-{args.platform}.pkmod"
 out.parent.mkdir(exist_ok=True)
 with ZipFile(out, "w", ZIP_DEFLATED) as archive:
     archive.write(manifest, "mod.toml")
