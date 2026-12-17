@@ -13,7 +13,7 @@ The mod only changes gameplay in an offline world. It does not change walking sp
 
 ## Install
 
-1. Download `personal_cheats_update_by_leinheart1688-3.0.0a-windows-x64.pkmod` from [Releases](https://github.com/LeinHeart/Personal-Cheat/releases).
+1. Download `personal_cheats_update_by_leinheart1688-3.0.1-windows-x64.pkmod` from [Releases](https://github.com/LeinHeart/Personal-Cheat/releases).
 2. Place it in your game's `mods` folder.
 3. Enable it in the launcher. If the launcher asks to rebuild the game code or approve a changed code mod, follow its prompts.
 4. Open the in-game Mods settings to change bag stacks or the Water Gun area.
@@ -31,7 +31,7 @@ Back up your save before using code mods. This release targets game version 3.0.
 
 Windows x64 only. The Modtopia SDK header is included under `sdk/` (MIT license). You can set `MODTOPIA_INCLUDE` to another SDK include directory containing `modtopia/modtopia.h`.
 
-From a Visual Studio x64 Developer Command Prompt, run `build.cmd`. It builds `mod.dll` and `dist/personal_cheats_update_by_leinheart1688-3.0.0a-windows-x64.pkmod`.
+From a Visual Studio x64 Developer Command Prompt, run `build.cmd`. It builds `mod.dll` and `dist/personal_cheats_update_by_leinheart1688-3.0.1-windows-x64.pkmod`.
 
 The package contains only `mod.toml` and the native library. No game files, game code, keys or DLC are included.
 
